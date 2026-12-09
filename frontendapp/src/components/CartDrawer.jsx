@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { formatPrecio } from '../utils/format.js'
 
 export default function CartDrawer({
   open,
@@ -25,8 +26,9 @@ export default function CartDrawer({
     setEnviando(true)
     try {
       await onConfirm(medioDePagoId)
+      setMedioDePagoId('')
     } catch (err) {
-      setError(err.message)
+      setError(err.message || 'No se pudo confirmar el pedido')
     } finally {
       setEnviando(false)
     }
@@ -35,6 +37,12 @@ export default function CartDrawer({
   const handleCerrar = () => {
     setError('')
     onClose()
+  }
+
+  const handleNuevoPedido = () => {
+    setError('')
+    setMedioDePagoId('')
+    onNuevoPedido()
   }
 
   return (
@@ -58,9 +66,13 @@ export default function CartDrawer({
               </p>
               <h3 className="confirmation-title">¡Listo, ya lo registramos!</h3>
               <p className="cart-item-sub">
-                Total ${Number(pedidoConfirmado.total).toFixed(0)} · Estado: {pedidoConfirmado.estado}
+                Total {formatPrecio(pedidoConfirmado.total)} · Estado: {pedidoConfirmado.estado}
               </p>
-              <button className="confirm-btn" style={{ marginTop: '1.5rem' }} onClick={onNuevoPedido}>
+              <button
+                className="confirm-btn"
+                style={{ marginTop: '1.5rem' }}
+                onClick={handleNuevoPedido}
+              >
                 Hacer otro pedido
               </button>
             </div>
@@ -78,7 +90,7 @@ export default function CartDrawer({
                         {item.cantidad} × {item.producto.nombre}
                       </p>
                       <p className="cart-item-sub">
-                        ${Number(item.producto.precio * item.cantidad).toFixed(0)}
+                        {formatPrecio(item.producto.precio * item.cantidad)}
                       </p>
                     </div>
                     <button className="cart-item-remove" onClick={() => onRemove(item.producto.id)}>
@@ -92,7 +104,7 @@ export default function CartDrawer({
             <div className="drawer-footer">
               <div className="total-row">
                 <span className="total-label">Total</span>
-                <span className="total-value">${total.toFixed(0)}</span>
+                <span className="total-value">{formatPrecio(total)}</span>
               </div>
 
               <div className="field">

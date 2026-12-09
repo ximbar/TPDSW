@@ -4,8 +4,8 @@ import { verifyToken, isAdmin } from '../shared/middlewares/auth.js'
 
 export const productoRouter = Router()
 
-// Búsqueda de imágenes en la web (DEBE IR ANTES DE /:id)
-productoRouter.get('/buscar-imagen', async (req, res) => {
+// Búsqueda de imágenes en la web (DEBE IR ANTES DE /:id) - solo administradores
+productoRouter.get('/buscar-imagen', verifyToken, isAdmin, async (req, res) => {
   try {
     const q = req.query.q as string;
     if (!q) {

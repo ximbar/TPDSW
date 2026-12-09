@@ -27,7 +27,7 @@ export const api = {
   getCategorias: () => request('/api/categorias'),
   getProductosPorCategoria: (categoriaId) => request(`/api/productos?categoria=${categoriaId}`),
   getMediosDePago: () => request('/api/mediosDePago'),
-  
+
   // Función para traer TODO el menú sin filtrar
   getProductos: () => request('/api/productos'),
 
@@ -35,7 +35,7 @@ export const api = {
   crearProducto: (payload) => request('/api/productos', { method: 'POST', body: JSON.stringify(payload) }),
   eliminarProducto: (id) => request(`/api/productos/${id}`, { method: 'DELETE' }),
   actualizarProducto: (id, payload) => request(`/api/productos/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
-  
+
   // administracion de categorias (requiere admin, el token ya va solo)
   crearCategoria: (payload) => request('/api/categorias', { method: 'POST', body: JSON.stringify(payload) }),
   actualizarCategoria: (id, payload) => request(`/api/categorias/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
@@ -55,4 +55,15 @@ export const api = {
   crearMedioPago: (payload) => request('/api/mediosDePago', { method: 'POST', body: JSON.stringify(payload) }),
   actualizarMedioPago: (id, payload) => request(`/api/mediosDePago/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
   eliminarMedioPago: (id) => request(`/api/mediosDePago/${id}`, { method: 'DELETE' }),
+
+  // usuarios y clientes (admin)
+  getUsuarios: (rol) =>
+    request(rol ? `/api/usuarios?rol=${encodeURIComponent(rol)}` : '/api/usuarios'),
+  crearUsuario: (payload) => request('/api/usuarios', { method: 'POST', body: JSON.stringify(payload) }),
+  actualizarUsuario: (id, payload) => request(`/api/usuarios/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  eliminarUsuario: (id) => request(`/api/usuarios/${id}`, { method: 'DELETE' }),
+
+  // reportes (admin)
+  getCierreCaja: (fecha) =>
+    request(fecha ? `/api/reportes/cierreCaja?fecha=${encodeURIComponent(fecha)}` : '/api/reportes/cierreCaja'),
 }

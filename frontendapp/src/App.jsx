@@ -1,4 +1,12 @@
 import { useEffect, useState } from "react";
+import {
+  Routes,
+  Route,
+  Navigate,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router-dom";
 import { api } from "./api/client.js";
 import {
   getToken,
@@ -6,27 +14,25 @@ import {
   guardarSesion,
   cerrarSesion,
 } from "./api/session.js";
+import { formatPrecio, formatFecha, formatFechaHora } from "./utils/format.js";
 import Header from "./components/Header.jsx";
-import CategoryTabs from "./components/CategoryTabs.jsx";
 import ProductGrid from "./components/ProductGrid.jsx";
 import CartDrawer from "./components/CartDrawer.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
 import AdminPanel from "./components/AdminPanel.jsx";
-import { AdminMediosPago } from "./components/AdminMediosPago.jsx";
 import MisPedidos from "./components/MisPedidos.jsx";
 
 export default function App() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const matchCategoria = useMatch("/categoria/:categoriaId");
+
+  const categoriaIdRaw = matchCategoria ? Number(matchCategoria.params.categoriaId) : null;
+  const categoriaSeleccionada =
+    categoriaIdRaw && !Number.isNaN(categoriaIdRaw) ? categoriaIdRaw : null;
+
   const [usuario, setUsuario] = useState(getUsuarioGuardado());
-  const [vista, setVista] = useState(() => {
-    return localStorage.getItem("vistaActual") || "menu";
-  });
-
-  useEffect(() => {
-    localStorage.setItem("vistaActual", vista);
-  }, [vista]);
-
   const [categorias, setCategorias] = useState([]);
-  const [categoriaSeleccionada, setCategoriaSeleccionada] = useState(null);
   const [productos, setProductos] = useState([]);
   const [cargandoProductos, setCargandoProductos] = useState(false);
   const [cartItems, setCartItems] = useState([]);
@@ -36,12 +42,15 @@ export default function App() {
   const [errorGeneral, setErrorGeneral] = useState("");
   const [cartas, setCartas] = useState([]);
 
-  // Apartado Mis Pedidos del cliente
+  // Apartado Mis Pedidos rápido del cliente
   const [mostrarMisPedidos, setMostrarMisPedidos] = useState(false);
   const [misPedidos, setMisPedidos] = useState([]);
   const [cargandoMisPedidos, setCargandoMisPedidos] = useState(false);
 
   const haySesion = Boolean(getToken() && usuario);
+  const esAdmin = usuario?.rol === "ADMINISTRADOR";
+  const enAdmin = location.pathname.startsWith("/admin");
+  const enMenu = location.pathname === "/" || Boolean(matchCategoria);
 
   const getEstadoVigencia = (fecha) => {
     if (!fecha) {
@@ -73,7 +82,8 @@ export default function App() {
 
   const recargarCartas = async () => {
     try {
-      const res = await fetch("http://localhost:3000/api/cartas");
+      const baseUrl = import.meta.env.VITE_API_URL || "http://localhost:3000";
+      const res = await fetch(`${baseUrl}/api/cartas`);
       const data = await res.json();
       setCartas(data.data || []);
     } catch (err) {
@@ -120,44 +130,76 @@ export default function App() {
     cargarDatosIniciales();
   }, [haySesion]);
 
-  const recargarProductos = () => {
-    setCargandoProductos(true);
+  const recargarProductos = (silencioso = false) => {
+    if (!silencioso) {
+      setCargandoProductos(true);
+    }
 
-    if (vista === "admin") {
+    if (enAdmin) {
       api
         .getProductos()
         .then(setProductos)
-        .catch(() => setProductos([]))
-        .finally(() => setCargandoProductos(false));
+        .catch(() => {
+          if (!silencioso) setProductos([]);
+        })
+        .finally(() => {
+          if (!silencioso) setCargandoProductos(false);
+        });
     } else if (categoriaSeleccionada) {
       api
         .getProductosPorCategoria(categoriaSeleccionada)
         .then(setProductos)
-        .catch(() => setProductos([]))
-        .finally(() => setCargandoProductos(false));
+        .catch(() => {
+          if (!silencioso) setProductos([]);
+        })
+        .finally(() => {
+          if (!silencioso) setCargandoProductos(false);
+        });
     } else {
       setProductos([]);
-      setCargandoProductos(false);
+      if (!silencioso) setCargandoProductos(false);
     }
   };
 
   const recargarMediosDePago = () => {
     api.getMediosDePago()
       .then(setMediosDePago)
-      .catch(err => console.error("Error recargando medios de pago:", err));
+      .catch((err) => console.error("Error recargando medios de pago:", err));
   };
-  
+
   useEffect(() => {
+    if (!haySesion) return;
     recargarProductos();
-    if (vista === "menu") {
+    if (enMenu) {
       recargarCartas();
     }
-  }, [categoriaSeleccionada, vista]);
+  }, [haySesion, categoriaSeleccionada, enAdmin, enMenu]);
+
+  // Refresco automático de stock cada 8 segundos (Admin y Cliente en vivo)
+  useEffect(() => {
+    if (!haySesion) return;
+
+    const intervalo = setInterval(() => {
+      if (enAdmin) {
+        api.getProductos().then(setProductos).catch(() => {});
+      } else if (enMenu) {
+        recargarCartas();
+        if (categoriaSeleccionada) {
+          api
+            .getProductosPorCategoria(categoriaSeleccionada)
+            .then(setProductos)
+            .catch(() => {});
+        }
+      }
+    }, 8000);
+
+    return () => clearInterval(intervalo);
+  }, [haySesion, enAdmin, enMenu, categoriaSeleccionada]);
 
   const handleAuthenticated = (token, usuarioData) => {
     guardarSesion(token, usuarioData);
     setUsuario(usuarioData);
-    setCategoriaSeleccionada(null);
+    navigate("/", { replace: true });
   };
 
   const handleLogout = () => {
@@ -165,9 +207,8 @@ export default function App() {
     setUsuario(null);
     setCartItems([]);
     setPedidoConfirmado(null);
-    setVista("menu");
-    setCategoriaSeleccionada(null);
     setMostrarMisPedidos(false);
+    navigate("/login", { replace: true });
   };
 
   const agregarAlCarrito = (producto, cantidad = 1) => {
@@ -193,7 +234,11 @@ export default function App() {
       return;
     }
 
-    const stockDisponible = producto.stock !== undefined ? Number(producto.stock) : 1;
+    const stockDisponible = producto.stock !== undefined ? Number(producto.stock) : 0;
+    if (stockDisponible <= 0) {
+      alert(`"${producto.nombre}" se quedó sin stock.`);
+      return;
+    }
     if (nuevaCantidad > stockDisponible) {
       alert(`No hay suficiente stock disponible. Stock máximo: ${stockDisponible}`);
       return;
@@ -240,7 +285,7 @@ export default function App() {
     }
 
     for (const prod of carta.productos) {
-      const stockDisp = prod.stock !== undefined ? Number(prod.stock) : 1;
+      const stockDisp = prod.stock !== undefined ? Number(prod.stock) : 0;
       const enCarrito = cartItems.find((it) => it.producto.id === prod.id)?.cantidad || 0;
       if (enCarrito + 1 > stockDisp) {
         alert(`No hay stock suficiente para el producto: ${prod.nombre}`);
@@ -299,11 +344,21 @@ export default function App() {
       items: cartItems.map((item) => ({
         producto: item.producto.id,
         cantidad: item.cantidad,
-        precioUnitario: Number(item.producto.precio), // Envía el precio con descuento
+        precioUnitario: Number(item.producto.precio),
       })),
     };
-    const pedido = await api.realizarPedido(payload);
-    setPedidoConfirmado(pedido);
+
+    try {
+      const pedido = await api.realizarPedido(payload);
+      setPedidoConfirmado(pedido);
+      setCartItems([]);
+      recargarProductos(true);
+      recargarCartas();
+    } catch (err) {
+      recargarProductos(true);
+      recargarCartas();
+      throw err;
+    }
   };
 
   const empezarNuevoPedido = () => {
@@ -312,13 +367,25 @@ export default function App() {
     setCartOpen(false);
   };
 
+  const cerrarCarrito = () => {
+    setCartOpen(false);
+    if (pedidoConfirmado) {
+      setPedidoConfirmado(null);
+    }
+  };
+
   const cantidadEnCarrito = cartItems.reduce(
     (acc, item) => acc + item.cantidad,
     0,
   );
 
   if (!haySesion) {
-    return <AuthScreen onAuthenticated={handleAuthenticated} />;
+    return (
+      <Routes>
+        <Route path="/login" element={<AuthScreen onAuthenticated={handleAuthenticated} />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
   }
 
   return (
@@ -328,9 +395,6 @@ export default function App() {
         cartCount={cantidadEnCarrito}
         onOpenCart={() => setCartOpen(true)}
         onLogout={handleLogout}
-        vista={vista}
-        onCambiarVista={setVista}
-        onAbrirMisPedidos={abrirMisPedidos}
       />
 
       {errorGeneral && (
@@ -340,197 +404,245 @@ export default function App() {
       )}
 
       {/* BOTÓN RÁPIDO A MIS PEDIDOS */}
-      <div style={{ maxWidth: '1200px', margin: '0.8rem auto 0 auto', padding: '0 1rem', display: 'flex', justifyContent: 'flex-end' }}>
-        <button
-          type="button"
-          onClick={abrirMisPedidos}
-          style={{
-            background: '#1e3a8a',
-            color: '#93c5fd',
-            border: '1px solid #3b82f6',
-            padding: '0.45rem 1rem',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontWeight: 'bold',
-            fontSize: '0.85rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
-          }}
-        >
-          📦 Mis Pedidos y Estados
-        </button>
-      </div>
+      {enMenu && (
+        <div style={{ maxWidth: '1200px', margin: '0.8rem auto 0 auto', padding: '0 1rem', display: 'flex', justifyContent: 'flex-end' }}>
+          <button
+            type="button"
+            onClick={abrirMisPedidos}
+            style={{
+              background: '#1e3a8a',
+              color: '#93c5fd',
+              border: '1px solid #3b82f6',
+              padding: '0.45rem 1rem',
+              borderRadius: '6px',
+              cursor: 'pointer',
+              fontWeight: 'bold',
+              fontSize: '0.85rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
+            }}
+          >
+            📦 Mis Pedidos y Estados
+          </button>
+        </div>
+      )}
 
       <main className="main">
-        {vista === "admin" ? (
-          <AdminPanel
-            categorias={categorias}
-            productos={productos}
-            onProductosCambiaron={recargarProductos}
-            onCategoriasCambiaron={recargarCategorias}
-            onMediosPagoCambiaron={recargarMediosDePago}
-          />
-        ) : vista === "misPedidos" ? (
-          <MisPedidos />
-        ) : categoriaSeleccionada === null ? (
-          <div className="selector-categorias">
-            <h2
-              style={{
-                textAlign: "center",
-                marginBottom: "2rem",
-                fontSize: "2rem",
-              }}
-            >
-              ¿Qué tenés ganas de comer?
-            </h2>
-            <div className="botones-grandes">
-              {categorias.map((cat) => (
-                <button
-                  key={cat.id}
-                  className="btn-categoria-gigante"
-                  onClick={() => setCategoriaSeleccionada(cat.id)}
+        <Routes>
+          <Route path="/login" element={<Navigate to="/" replace />} />
+
+          {/* MENÚ PRINCIPAL: CATEGORÍAS + PROMOS */}
+          <Route
+            path="/"
+            element={
+              <div className="selector-categorias">
+                <h2
+                  style={{
+                    textAlign: "center",
+                    marginBottom: "2rem",
+                    fontSize: "2rem",
+                  }}
                 >
-                  {cat.nombre}
-                </button>
-              ))}
-            </div>
+                  ¿Qué tenés ganas de comer?
+                </h2>
+                <div className="botones-grandes">
+                  {categorias.map((cat) => (
+                    <button
+                      key={cat.id}
+                      className="btn-categoria-gigante"
+                      onClick={() => navigate(`/categoria/${cat.id}`)}
+                    >
+                      {cat.nombre}
+                    </button>
+                  ))}
+                </div>
 
-            {/* SECCIÓN CARTAS / PROMOS */}
-            {cartas.length > 0 && (
-              <div style={{ marginTop: "3rem", width: "100%", maxWidth: "900px", margin: "3rem auto 0 auto" }}>
-                <h3 style={{ fontSize: "1.5rem", color: "#f59e0b", textAlign: "center", marginBottom: "1.2rem" }}>
-                  ⭐ Menús del Día y Promociones Especiales
-                </h3>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
-                  {cartas.map((c) => {
-                    const estado = getEstadoVigencia(c.fecha_vigencia);
-                    const subtotal = c.productos?.reduce((acc, p) => acc + Number(p.precio || 0), 0) || 0;
-                    const descuentoPorc = Number(c.descuento) || 0;
-                    const totalFinal = Math.round(subtotal * ((100 - descuentoPorc) / 100));
+                {/* SECCIÓN CARTAS / PROMOS */}
+                {cartas.length > 0 && (
+                  <div style={{ marginTop: "3rem", width: "100%", maxWidth: "900px", margin: "3rem auto 0 auto" }}>
+                    <h3 style={{ fontSize: "1.5rem", color: "#f59e0b", textAlign: "center", marginBottom: "1.2rem" }}>
+                      ⭐ Menús del Día y Promociones Especiales
+                    </h3>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
+                      {cartas.map((c) => {
+                        const estado = getEstadoVigencia(c.fecha_vigencia);
+                        const sinStockPromo =
+                          !c.productos ||
+                          c.productos.length === 0 ||
+                          c.productos.some((p) => Number(p.stock ?? 0) <= 0);
+                        const puedePedirPromo = estado.esHoy && !sinStockPromo;
+                        const subtotal = c.productos?.reduce((acc, p) => acc + Number(p.precio || 0), 0) || 0;
+                        const descuentoPorc = Number(c.descuento) || 0;
+                        const totalFinal = Math.round(subtotal * ((100 - descuentoPorc) / 100));
 
-                    return (
-                      <div
-                        key={c.id}
-                        style={{
-                          background: "#1f2937",
-                          border: `1px solid ${estado.borde}`,
-                          opacity: estado.esHoy ? 1 : 0.8,
-                          borderRadius: "8px",
-                          padding: "1.2rem",
-                          color: "#fff",
-                          display: "flex",
-                          flexDirection: "column",
-                          justifyContent: "space-between"
-                        }}
-                      >
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
-                            <h4 style={{ fontSize: "1.25rem", fontWeight: "bold", color: "#38bdf8", marginBottom: "0.4rem" }}>
-                              {c.nombre}
-                            </h4>
-                            <span style={{
-                              fontSize: "0.75rem",
-                              fontWeight: "bold",
-                              padding: "3px 7px",
-                              borderRadius: "4px",
-                              background: estado.fondo,
-                              color: estado.color,
-                              whiteSpace: "nowrap"
-                            }}>
-                              {estado.texto}
-                            </span>
-                          </div>
-
-                          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.6rem" }}>
-                            <p style={{ fontSize: "0.85rem", color: "#9ca3af", margin: 0 }}>
-                              Vigencia: {c.fecha_vigencia ? c.fecha_vigencia.split("T")[0] : "Disponible"}
-                            </p>
-                            {descuentoPorc > 0 && (
-                              <span style={{ fontSize: "0.75rem", fontWeight: "bold", background: "#b45309", color: "#fef3c7", padding: "1px 6px", borderRadius: "4px" }}>
-                                {descuentoPorc}% OFF
-                              </span>
-                            )}
-                          </div>
-
-                          <strong style={{ fontSize: "0.85rem", color: "#d1d5db" }}>Incluye:</strong>
-                          <ul style={{ paddingLeft: "1.2rem", marginTop: "0.3rem", marginBottom: "1rem", fontSize: "0.85rem", color: "#e5e7eb" }}>
-                            {c.productos && c.productos.length > 0 ? (
-                              c.productos.map((p) => (
-                                <li key={p.id}>
-                                  {p.nombre} (${Number(p.precio).toFixed(0)})
-                                </li>
-                              ))
-                            ) : (
-                              <li style={{ color: "#9ca3af" }}>Sin productos especificados</li>
-                            )}
-                          </ul>
-                        </div>
-
-                        <div>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.8rem", borderTop: "1px solid #374151", paddingTop: "0.6rem" }}>
-                            <span style={{ fontSize: "0.9rem", color: "#9ca3af" }}>Total Combo:</span>
-                            <div style={{ textAlign: "right" }}>
-                              {descuentoPorc > 0 && (
-                                <span style={{ fontSize: "0.9rem", color: "#9ca3af", textDecoration: "line-through", marginRight: "0.5rem" }}>
-                                  ${subtotal.toFixed(0)}
-                                </span>
-                              )}
-                              <span style={{ fontSize: "1.25rem", fontWeight: "bold", color: "#22c55e" }}>
-                                ${totalFinal.toFixed(0)}
-                              </span>
-                            </div>
-                          </div>
-
-                          <button
-                            type="button"
-                            disabled={!estado.esHoy}
-                            onClick={() => encargarCarta(c)}
+                        return (
+                          <div
+                            key={c.id}
                             style={{
-                              width: "100%",
-                              background: estado.esHoy ? "#2f4f2f" : "#374151",
-                              color: estado.esHoy ? "#fff" : "#9ca3af",
-                              border: "none",
-                              padding: "0.6rem 1rem",
-                              borderRadius: "6px",
-                              fontWeight: "600",
-                              cursor: estado.esHoy ? "pointer" : "not-allowed"
+                              background: "#1f2937",
+                              border: `1px solid ${estado.borde}`,
+                              opacity: puedePedirPromo ? 1 : 0.75,
+                              borderRadius: "8px",
+                              padding: "1.2rem",
+                              color: "#fff",
+                              display: "flex",
+                              flexDirection: "column",
+                              justifyContent: "space-between"
                             }}
                           >
-                            {estado.esHoy 
-                              ? "Pedir Menú / Promo (Máx. 1)" 
-                              : (estado.tipo === 'proxima' ? "Disponible a partir de su vigencia" : "Promoción fuera de vigencia")}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "0.5rem" }}>
+                                <h4 style={{ fontSize: "1.25rem", fontWeight: "bold", color: "#38bdf8", marginBottom: "0.4rem" }}>
+                                  {c.nombre}
+                                </h4>
+                                <span style={{
+                                  fontSize: "0.75rem",
+                                  fontWeight: "bold",
+                                  padding: "3px 7px",
+                                  borderRadius: "4px",
+                                  background: estado.fondo,
+                                  color: estado.color,
+                                  whiteSpace: "nowrap"
+                                }}>
+                                  {estado.texto}
+                                </span>
+                              </div>
+
+                              <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", marginBottom: "0.6rem" }}>
+                                <p style={{ fontSize: "0.85rem", color: "#9ca3af", margin: 0 }}>
+                                  Vigencia: {c.fecha_vigencia ? formatFecha(c.fecha_vigencia) : "Disponible"}
+                                </p>
+                                {descuentoPorc > 0 && (
+                                  <span style={{ fontSize: "0.75rem", fontWeight: "bold", background: "#b45309", color: "#fef3c7", padding: "1px 6px", borderRadius: "4px" }}>
+                                    {descuentoPorc}% OFF
+                                  </span>
+                                )}
+                              </div>
+
+                              <strong style={{ fontSize: "0.85rem", color: "#d1d5db" }}>Incluye:</strong>
+                              <ul style={{ paddingLeft: "1.2rem", marginTop: "0.3rem", marginBottom: "1rem", fontSize: "0.85rem", color: "#e5e7eb" }}>
+                                {c.productos && c.productos.length > 0 ? (
+                                  c.productos.map((p) => (
+                                    <li key={p.id}>
+                                      {p.nombre} ({formatPrecio(p.precio)})
+                                      {Number(p.stock ?? 0) <= 0 && (
+                                        <span style={{ color: "#fca5a5", marginLeft: "6px", fontWeight: "bold" }}>
+                                          (Sin stock)
+                                        </span>
+                                      )}
+                                    </li>
+                                  ))
+                                ) : (
+                                  <li style={{ color: "#9ca3af" }}>Sin productos especificados</li>
+                                )}
+                              </ul>
+                            </div>
+
+                            <div>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "0.8rem", borderTop: "1px solid #374151", paddingTop: "0.6rem" }}>
+                                <span style={{ fontSize: "0.9rem", color: "#9ca3af" }}>Total Combo:</span>
+                                <div style={{ textAlign: "right" }}>
+                                  {descuentoPorc > 0 && (
+                                    <span style={{ fontSize: "0.9rem", color: "#9ca3af", textDecoration: "line-through", marginRight: "0.5rem" }}>
+                                      {formatPrecio(subtotal)}
+                                    </span>
+                                  )}
+                                  <span style={{ fontSize: "1.25rem", fontWeight: "bold", color: "#22c55e" }}>
+                                    {formatPrecio(totalFinal)}
+                                  </span>
+                                </div>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={!puedePedirPromo}
+                                onClick={() => encargarCarta(c)}
+                                style={{
+                                  width: "100%",
+                                  background: puedePedirPromo ? "#2f4f2f" : "#374151",
+                                  color: puedePedirPromo ? "#fff" : "#9ca3af",
+                                  border: "none",
+                                  padding: "0.6rem 1rem",
+                                  borderRadius: "6px",
+                                  fontWeight: "600",
+                                  cursor: puedePedirPromo ? "pointer" : "not-allowed"
+                                }}
+                              >
+                                {!estado.esHoy
+                                  ? (estado.tipo === 'proxima' ? "Disponible a partir de su vigencia" : "Promoción fuera de vigencia")
+                                  : sinStockPromo
+                                    ? "Sin stock disponible"
+                                    : "Pedir Menú / Promo (Máx. 1)"}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-        ) : (
-          <div>
-            <button
-              className="btn-volver"
-              onClick={() => setCategoriaSeleccionada(null)}
-            >
-              ← Atrás
-            </button>
-            <ProductGrid
-              productos={productos}
-              loading={cargandoProductos}
-              onAdd={agregarAlCarrito}
-            />
-          </div>
-        )}
+            }
+          />
+
+          {/* PRODUCTOS DE UNA CATEGORÍA */}
+          <Route
+            path="/categoria/:categoriaId"
+            element={
+              <div>
+                <button
+                  className="btn-volver"
+                  onClick={() => navigate("/")}
+                >
+                  ← Atrás
+                </button>
+                <ProductGrid
+                  productos={productos}
+                  loading={cargandoProductos}
+                  onAdd={agregarAlCarrito}
+                />
+              </div>
+            }
+          />
+
+          {/* MIS PEDIDOS */}
+          <Route path="/mis-pedidos" element={<MisPedidos />} />
+
+          {/* PANEL ADMIN (PROTEGIDO POR ROL) */}
+          <Route
+            path="/admin"
+            element={
+              esAdmin ? <Navigate to="/admin/productos" replace /> : <Navigate to="/" replace />
+            }
+          />
+          <Route
+            path="/admin/:tab"
+            element={
+              esAdmin ? (
+                <AdminPanel
+                  categorias={categorias}
+                  productos={productos}
+                  onProductosCambiaron={() => recargarProductos(true)}
+                  onCategoriasCambiaron={recargarCategorias}
+                  onMediosPagoCambiaron={recargarMediosDePago}
+                />
+              ) : (
+                <Navigate to="/" replace />
+              )
+            }
+          />
+
+          {/* CUALQUIER OTRA RUTA REDIRIGE AL INICIO */}
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
       </main>
 
-      {vista === "menu" && (
+      {enMenu && (
         <CartDrawer
           open={cartOpen}
-          onClose={() => setCartOpen(false)}
+          onClose={cerrarCarrito}
           items={cartItems}
           onRemove={quitarDelCarrito}
           mediosDePago={mediosDePago}
@@ -611,7 +723,7 @@ export default function App() {
                       </div>
 
                       <div style={{ fontSize: "0.85rem", color: "#94a3b8", borderBottom: "1px solid #1e293b", paddingBottom: "0.5rem", marginBottom: "0.6rem" }}>
-                        Fecha: {new Date(ped.fecha).toLocaleString("es-AR")}
+                        Fecha: {formatFechaHora(ped.fecha)}
                       </div>
 
                       <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem", marginBottom: "0.8rem" }}>
@@ -636,11 +748,11 @@ export default function App() {
                               <div>
                                 {esPromo && (
                                   <span style={{ color: "#94a3b8", textDecoration: "line-through", marginRight: "8px", fontSize: "0.85rem" }}>
-                                    ${(precioBaseU * cant).toFixed(0)}
+                                    {formatPrecio(precioBaseU * cant)}
                                   </span>
                                 )}
                                 <span style={{ color: "#22c55e", fontWeight: "bold" }}>
-                                  ${subtotal.toFixed(0)}
+                                  {formatPrecio(subtotal)}
                                 </span>
                               </div>
                             </div>
@@ -649,7 +761,7 @@ export default function App() {
                       </div>
 
                       <div style={{ display: "flex", justifyContent: "flex-end", fontWeight: "bold", fontSize: "1.15rem", color: "#22c55e", borderTop: "1px solid #1e293b", paddingTop: "0.5rem" }}>
-                        Total abonado: ${Number(ped.total).toFixed(0)}
+                        Total abonado: {formatPrecio(ped.total)}
                       </div>
                     </div>
                   );

@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { getToken } from '../api/session.js';
+import { formatPrecio, formatFecha, getFechaHoyInput } from '../utils/format.js';
+
+const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
 export default function CartasAdmin() {
   const [cartas, setCartas] = useState([]);
@@ -16,8 +19,7 @@ export default function CartasAdmin() {
   const [mensajeExito, setMensajeExito] = useState('');
   const [busquedaProducto, setBusquedaProducto] = useState('');
 
-  const hoyObj = new Date();
-  const hoyStr = `${hoyObj.getFullYear()}-${String(hoyObj.getMonth() + 1).padStart(2, '0')}-${String(hoyObj.getDate()).padStart(2, '0')}`;
+  const hoyStr = getFechaHoyInput();
 
   const getHeaders = () => {
     const token = getToken();
@@ -31,8 +33,8 @@ export default function CartasAdmin() {
     setError('');
     try {
       const [resCartas, resProd] = await Promise.all([
-        fetch('http://localhost:3000/api/cartas', { headers: getHeaders() }),
-        fetch('http://localhost:3000/api/productos', { headers: getHeaders() })
+        fetch(`${BASE_URL}/api/cartas`, { headers: getHeaders() }),
+        fetch(`${BASE_URL}/api/productos`, { headers: getHeaders() })
       ]);
 
       const dataCartas = await resCartas.json();
@@ -41,7 +43,6 @@ export default function CartasAdmin() {
       if (!resCartas.ok) throw new Error(dataCartas.message || 'Error al obtener cartas');
       if (!resProd.ok) throw new Error(dataProd.message || 'Error al obtener productos');
 
-      // Aseguramos que siempre sean arrays válidos
       setCartas(Array.isArray(dataCartas.data) ? dataCartas.data : (Array.isArray(dataCartas) ? dataCartas : []));
       setProductosDisponibles(Array.isArray(dataProd.data) ? dataProd.data : (Array.isArray(dataProd) ? dataProd : []));
     } catch (err) {
@@ -66,27 +67,28 @@ export default function CartasAdmin() {
     }
 
     const fechaCartaStr = String(fecha).split('T')[0];
+    const fechaFormateada = formatFecha(fechaCartaStr);
 
     if (fechaCartaStr < hoyStr) {
       return {
         texto: '● Perdió vigencia',
         color: '#b91c1c',
         fondo: '#fee2e2',
-        detalle: `(Venció: ${fechaCartaStr})`
+        detalle: `(Venció: ${fechaFormateada})`
       };
     } else if (fechaCartaStr === hoyStr) {
       return {
         texto: '● En vigencia',
         color: '#15803d',
         fondo: '#dcfce7',
-        detalle: `(Hoy: ${fechaCartaStr})`
+        detalle: `(Hoy: ${fechaFormateada})`
       };
     } else {
       return {
         texto: '● Próxima a regir',
         color: '#854d0e',
         fondo: '#fef08a',
-        detalle: `(Inicia: ${fechaCartaStr})`
+        detalle: `(Inicia: ${fechaFormateada})`
       };
     }
   };
@@ -129,8 +131,8 @@ export default function CartasAdmin() {
 
     try {
       const url = editId
-        ? `http://localhost:3000/api/cartas/${editId}`
-        : 'http://localhost:3000/api/cartas';
+        ? `${BASE_URL}/api/cartas/${editId}`
+        : `${BASE_URL}/api/cartas`;
       const method = editId ? 'PUT' : 'POST';
 
       const res = await fetch(url, {
@@ -169,7 +171,7 @@ export default function CartasAdmin() {
   const handleEliminar = async (id) => {
     if (!window.confirm('¿Seguro que deseas eliminar esta carta / menú?')) return;
     try {
-      const res = await fetch(`http://localhost:3000/api/cartas/${id}`, {
+      const res = await fetch(`${BASE_URL}/api/cartas/${id}`, {
         method: 'DELETE',
         headers: getHeaders()
       });
@@ -186,7 +188,6 @@ export default function CartasAdmin() {
     (prod.nombre || '').toLowerCase().includes((busquedaProducto || '').toLowerCase())
   );
 
-  // Cálculos seguros con comprobación de existencia
   const subtotalFormulario = (productosDisponibles || [])
     .filter((p) => (formData.productosIds || []).includes(Number(p.id)))
     .reduce((acc, p) => acc + Number(p.precio || 0), 0);
@@ -238,7 +239,7 @@ export default function CartasAdmin() {
                             </span>
                           )}
                         </div>
-                        
+
                         <div style={{ marginTop: '6px' }}>
                           <span
                             style={{
@@ -261,7 +262,7 @@ export default function CartasAdmin() {
                             {prodsCarta.length > 0 ? (
                               prodsCarta.map((prod) => (
                                 <li key={prod.id} style={{ color: '#f3f4f6' }}>
-                                  {prod.nombre} (${Number(prod.precio).toFixed(0)})
+                                  {prod.nombre} ({formatPrecio(prod.precio)})
                                 </li>
                               ))
                             ) : (
@@ -275,11 +276,11 @@ export default function CartasAdmin() {
                           <div>
                             {desc > 0 && (
                               <span style={{ textDecoration: 'line-through', color: '#9ca3af', fontSize: '0.85rem', marginRight: '0.5rem' }}>
-                                ${subtotalCarta.toFixed(0)}
+                                {formatPrecio(subtotalCarta)}
                               </span>
                             )}
                             <span style={{ fontSize: '1.15rem', fontWeight: 'bold', color: '#22c55e' }}>
-                              ${precioFinalCalculado.toFixed(0)}
+                              {formatPrecio(precioFinalCalculado)}
                             </span>
                           </div>
                         </div>
@@ -346,17 +347,17 @@ export default function CartasAdmin() {
                 <div style={{ background: '#111827', padding: '0.75rem', borderRadius: '6px', border: '1px solid #374151', fontSize: '0.85rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#9ca3af' }}>
                     <span>Subtotal normal:</span>
-                    <span>${subtotalFormulario.toFixed(0)}</span>
+                    <span>{formatPrecio(subtotalFormulario)}</span>
                   </div>
                   {porcentajeDescuento > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#f59e0b', marginTop: '0.2rem' }}>
                       <span>Descuento aplicado ({porcentajeDescuento}%):</span>
-                      <span>-${(subtotalFormulario - totalFormularioConDescuento).toFixed(0)}</span>
+                      <span>-{formatPrecio(subtotalFormulario - totalFormularioConDescuento)}</span>
                     </div>
                   )}
                   <div style={{ display: 'flex', justifyContent: 'space-between', color: '#22c55e', fontWeight: 'bold', fontSize: '1rem', marginTop: '0.4rem', borderTop: '1px solid #1f2937', paddingTop: '0.3rem' }}>
                     <span>Precio Promocional Final:</span>
-                    <span>${totalFormularioConDescuento.toFixed(0)}</span>
+                    <span>{formatPrecio(totalFormularioConDescuento)}</span>
                   </div>
                 </div>
               )}
@@ -385,13 +386,13 @@ export default function CartasAdmin() {
                   }}
                 />
 
-                <div 
-                  style={{ 
-                    maxHeight: '220px', 
-                    overflowY: 'auto', 
-                    background: '#111827', 
-                    border: '1px solid #374151', 
-                    borderRadius: '6px', 
+                <div
+                  style={{
+                    maxHeight: '220px',
+                    overflowY: 'auto',
+                    background: '#111827',
+                    border: '1px solid #374151',
+                    borderRadius: '6px',
                     display: 'flex',
                     flexDirection: 'column'
                   }}
@@ -404,11 +405,11 @@ export default function CartasAdmin() {
                     productosFiltrados.map((prod) => {
                       const seleccionado = (formData.productosIds || []).includes(Number(prod.id));
                       return (
-                        <label 
-                          key={prod.id} 
-                          style={{ 
-                            display: 'flex', 
-                            alignItems: 'center', 
+                        <label
+                          key={prod.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
                             justifyContent: 'space-between',
                             padding: '0.6rem 0.8rem',
                             borderBottom: '1px solid #1f2937',
@@ -429,7 +430,7 @@ export default function CartasAdmin() {
                             </span>
                           </div>
                           <span style={{ fontSize: '0.85rem', color: '#22c55e', fontWeight: 'bold' }}>
-                            ${Number(prod.precio).toFixed(0)}
+                            {formatPrecio(prod.precio)}
                           </span>
                         </label>
                       );

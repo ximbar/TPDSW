@@ -1,10 +1,17 @@
-export default function Header({ usuario, cartCount, onOpenCart, onLogout, vista, onCambiarVista }) {
+import { useLocation, useNavigate } from 'react-router-dom'
+
+export default function Header({ usuario, cartCount, onOpenCart, onLogout }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+
   const esAdmin = usuario?.rol === 'ADMINISTRADOR'
+  const enAdmin = location.pathname.startsWith('/admin')
+  const enMisPedidos = location.pathname === '/mis-pedidos'
+  const enMenu = !enAdmin && !enMisPedidos
 
   return (
     <header className="header">
-      {/* Hacemos que el logo también sirva para volver al menú principal */}
-      <p className="logo" style={{ cursor: 'pointer' }} onClick={() => onCambiarVista('menu')}>
+      <p className="logo" style={{ cursor: 'pointer' }} onClick={() => navigate('/')}>
         UTN <span>Eat</span>
       </p>
 
@@ -12,14 +19,14 @@ export default function Header({ usuario, cartCount, onOpenCart, onLogout, vista
         {esAdmin && (
           <div className="view-toggle">
             <button
-              className={`view-toggle-btn ${vista === 'menu' || vista === 'misPedidos' ? 'active' : ''}`}
-              onClick={() => onCambiarVista('menu')}
+              className={`view-toggle-btn ${!enAdmin ? 'active' : ''}`}
+              onClick={() => navigate('/')}
             >
               Menú
             </button>
             <button
-              className={`view-toggle-btn ${vista === 'admin' ? 'active' : ''}`}
-              onClick={() => onCambiarVista('admin')}
+              className={`view-toggle-btn ${enAdmin ? 'active' : ''}`}
+              onClick={() => navigate('/admin/productos')}
             >
               Administrar
             </button>
@@ -28,27 +35,25 @@ export default function Header({ usuario, cartCount, onOpenCart, onLogout, vista
 
         <span className="header-user">Hola, {usuario?.nombre}</span>
 
-        {/* NUEVO BOTÓN: MIS PEDIDOS (Solo se muestra si no estamos en el panel de admin) */}
-        {vista !== 'admin' && (
-          <button 
-            onClick={() => onCambiarVista(vista === 'misPedidos' ? 'menu' : 'misPedidos')}
+        {!enAdmin && (
+          <button
+            onClick={() => navigate(enMisPedidos ? '/' : '/mis-pedidos')}
             style={{
-              background: vista === 'misPedidos' ? '#eab308' : 'transparent',
-              color: vista === 'misPedidos' ? '#000' : '#eab308',
+              background: enMisPedidos ? '#eab308' : 'transparent',
+              color: enMisPedidos ? '#000' : '#eab308',
               border: '1px solid #eab308',
               padding: '0.4rem 0.8rem',
               borderRadius: '20px',
               cursor: 'pointer',
               fontWeight: 'bold',
-              marginRight: '0.5rem'
+              marginRight: '0.5rem',
             }}
           >
-            {vista === 'misPedidos' ? '← Volver al Menú' : '📦 Mis Pedidos'}
+            {enMisPedidos ? '← Volver al Menú' : '📦 Mis Pedidos'}
           </button>
         )}
 
-        {/* Carrito de compras (solo se muestra cuando estamos eligiendo comida) */}
-        {vista === 'menu' && (
+        {enMenu && (
           <button className="cart-button" onClick={onOpenCart}>
             Tu pedido
             <span className="cart-count">{cartCount}</span>

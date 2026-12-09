@@ -1,8 +1,24 @@
 import { useState, useEffect } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client.js';
+import { getToken } from '../api/session.js';
+import { formatPrecio, formatFecha } from '../utils/format.js';
 import { CategoriasAdmin } from './CategoriasAdmin.jsx';
 import { AdminMediosPago } from './AdminMediosPago.jsx';
 import CartasAdmin from './CartasAdmin.jsx';
+import AdminUsuarios from './AdminUsuarios.jsx';
+import AdminCierreCaja from './AdminCierreCaja.jsx';
+
+const TABS_VALIDAS = [
+  'productos',
+  'categorias',
+  'medios-pago',
+  'cartas',
+  'usuarios',
+  'listado-productos',
+  'pedidos',
+  'caja',
+];
 
 export default function AdminPanel({
   categorias,
@@ -11,13 +27,10 @@ export default function AdminPanel({
   onCategoriasCambiaron,
   onMediosPagoCambiaron,
 }) {
-  const [tabActiva, setTabActiva] = useState(() => {
-    return localStorage.getItem('admin_tab_activa') || 'productos';
-  });
-
-  useEffect(() => {
-    localStorage.setItem('admin_tab_activa', tabActiva);
-  }, [tabActiva]);
+  const { tab } = useParams();
+  const navigate = useNavigate();
+  const tabActiva = tab || 'productos';
+  const cambiarTab = (nuevaTab) => navigate(`/admin/${nuevaTab}`);
 
   // Estados del CRUD de Producto
   const [stock, setStock] = useState('1');
@@ -60,10 +73,14 @@ export default function AdminPanel({
   };
 
   useEffect(() => {
-    if (tabActiva === 'listadoPedidos') {
+    if (tabActiva === 'pedidos') {
       cargarPedidos();
     }
   }, [tabActiva]);
+
+  if (!TABS_VALIDAS.includes(tabActiva)) {
+    return <Navigate to="/admin/productos" replace />;
+  }
 
   const limpiarFormulario = () => {
     setNombre('');
@@ -77,7 +94,7 @@ export default function AdminPanel({
     setError('');
   };
 
-  // Búsqueda de imágenes en la web
+  // Búsqueda de imágenes en la web (con token de administrador)
   const handleBuscarImagenWeb = async () => {
     if (!nombre.trim()) {
       alert('Ingresá el nombre del producto primero (ej: "Sánguche de milanesa").');
@@ -87,10 +104,20 @@ export default function AdminPanel({
     setBuscandoImagen(true);
     setImagenesEncontradas([]);
     try {
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const token = getToken();
       const res = await fetch(
-        `http://localhost:3000/api/productos/buscar-imagen?q=${encodeURIComponent(nombre.trim())}`
+        `${baseUrl}/api/productos/buscar-imagen?q=${encodeURIComponent(nombre.trim())}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        }
       );
       const json = await res.json();
+      if (!res.ok) {
+        alert(json.message || 'No se pudieron buscar imágenes.');
+        return;
+      }
+
       const lista = json.data || [];
 
       if (lista.length === 0) {
@@ -161,7 +188,7 @@ export default function AdminPanel({
     setStock(producto.stock !== undefined ? producto.stock : 1);
     setImagenUrl(producto.imagen || '');
     setImagenesEncontradas([]);
-    setTabActiva('productos');
+    cambiarTab('productos');
   };
 
   const handleEliminar = async (id) => {
@@ -196,103 +223,43 @@ export default function AdminPanel({
     return String(ped.estado || '').toUpperCase() === String(filtroEstadoPedido).toUpperCase();
   });
 
+  const estiloTab = (id) => ({
+    padding: '0.6rem 1.2rem',
+    background: tabActiva === id ? '#2f4f2f' : '#e5e7eb',
+    color: tabActiva === id ? '#ffffff' : '#1f2937',
+    border: 'none',
+    borderRadius: '6px',
+    fontWeight: '600',
+    cursor: 'pointer',
+  });
+
   return (
     <div className="contenedor-admin">
       {/* BOTONES DE PESTAÑAS */}
       <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '1.2rem', flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          onClick={() => setTabActiva('productos')}
-          style={{
-            padding: '0.6rem 1.2rem',
-            background: tabActiva === 'productos' ? '#2f4f2f' : '#e5e7eb',
-            color: tabActiva === 'productos' ? '#ffffff' : '#1f2937',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => cambiarTab('productos')} style={estiloTab('productos')}>
           Gestión de Productos
         </button>
-        <button
-          type="button"
-          onClick={() => setTabActiva('categorias')}
-          style={{
-            padding: '0.6rem 1.2rem',
-            background: tabActiva === 'categorias' ? '#2f4f2f' : '#e5e7eb',
-            color: tabActiva === 'categorias' ? '#ffffff' : '#1f2937',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => cambiarTab('categorias')} style={estiloTab('categorias')}>
           Gestión de Categorías
         </button>
-        <button
-          type="button"
-          onClick={() => setTabActiva('mediosPago')}
-          style={{
-            padding: '0.6rem 1.2rem',
-            background: tabActiva === 'mediosPago' ? '#2f4f2f' : '#e5e7eb',
-            color: tabActiva === 'mediosPago' ? '#ffffff' : '#1f2937',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => cambiarTab('medios-pago')} style={estiloTab('medios-pago')}>
           Gestión de Medios de Pago
         </button>
-        <button
-          type="button"
-          onClick={() => setTabActiva('cartas')}
-          style={{
-            padding: '0.6rem 1.2rem',
-            background: tabActiva === 'cartas' ? '#2f4f2f' : '#e5e7eb',
-            color: tabActiva === 'cartas' ? '#ffffff' : '#1f2937',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => cambiarTab('cartas')} style={estiloTab('cartas')}>
           Gestión de Cartas
         </button>
-
-        {/* PESTAÑA REQUERIMIENTO 1 */}
-        <button
-          type="button"
-          onClick={() => setTabActiva('listadoProductos')}
-          style={{
-            padding: '0.6rem 1.2rem',
-            background: tabActiva === 'listadoProductos' ? '#2f4f2f' : '#e5e7eb',
-            color: tabActiva === 'listadoProductos' ? '#ffffff' : '#1f2937',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => cambiarTab('usuarios')} style={estiloTab('usuarios')}>
+          👥 Usuarios
+        </button>
+        <button type="button" onClick={() => cambiarTab('listado-productos')} style={estiloTab('listado-productos')}>
           📋 Listado Productos (Detalle)
         </button>
-
-        {/* PESTAÑA REQUERIMIENTO 2 */}
-        <button
-          type="button"
-          onClick={() => setTabActiva('listadoPedidos')}
-          style={{
-            padding: '0.6rem 1.2rem',
-            background: tabActiva === 'listadoPedidos' ? '#2f4f2f' : '#e5e7eb',
-            color: tabActiva === 'listadoPedidos' ? '#ffffff' : '#1f2937',
-            border: 'none',
-            borderRadius: '6px',
-            fontWeight: '600',
-            cursor: 'pointer',
-          }}
-        >
+        <button type="button" onClick={() => cambiarTab('pedidos')} style={estiloTab('pedidos')}>
           📦 Listado Pedidos (Detalle)
+        </button>
+        <button type="button" onClick={() => cambiarTab('caja')} style={estiloTab('caja')}>
+          💰 Cierre de Caja
         </button>
       </div>
 
@@ -301,14 +268,18 @@ export default function AdminPanel({
         <CategoriasAdmin onCategoriasCambiaron={onCategoriasCambiaron} />
       )}
 
-      {tabActiva === 'mediosPago' && (
+      {tabActiva === 'medios-pago' && (
         <AdminMediosPago onMedioPagosCambiaron={onMediosPagoCambiaron} />
       )}
 
       {tabActiva === 'cartas' && <CartasAdmin />}
 
+      {tabActiva === 'usuarios' && <AdminUsuarios />}
+
+      {tabActiva === 'caja' && <AdminCierreCaja />}
+
       {/* REQUERIMIENTO 1: Listado de productos filtrado por categoría + Detalle */}
-      {tabActiva === 'listadoProductos' && (
+      {tabActiva === 'listado-productos' && (
         <div style={{ background: '#1f2937', padding: '1.5rem', borderRadius: '8px', color: '#fff' }}>
           <h2 style={{ fontSize: '1.4rem', fontWeight: 'bold', marginBottom: '1rem', color: '#38bdf8' }}>
             1. Listado de Productos por Categoría
@@ -348,7 +319,7 @@ export default function AdminPanel({
                   <tr key={p.id} style={{ borderBottom: '1px solid #374151' }}>
                     <td style={{ padding: '0.8rem', fontWeight: '500' }}>{p.nombre}</td>
                     <td style={{ padding: '0.8rem', color: '#22c55e', fontWeight: 'bold' }}>
-                      ${Number(p.precio).toFixed(0)}
+                      {formatPrecio(p.precio)}
                     </td>
                     <td style={{ padding: '0.8rem' }}>
                       <button
@@ -385,7 +356,7 @@ export default function AdminPanel({
                 <p style={{ color: '#d1d5db', background: '#111827', padding: '0.8rem', borderRadius: '6px', minHeight: '60px' }}>
                   {productoSeleccionadoDetalle.descripcion || 'Sin descripción detallada disponible.'}
                 </p>
-                <p style={{ marginTop: '0.8rem' }}><strong>Precio:</strong> ${Number(productoSeleccionadoDetalle.precio).toFixed(0)}</p>
+                <p style={{ marginTop: '0.8rem' }}><strong>Precio:</strong> {formatPrecio(productoSeleccionadoDetalle.precio)}</p>
                 <p><strong>Stock disponible:</strong> {productoSeleccionadoDetalle.stock ?? 1}</p>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
@@ -415,7 +386,7 @@ export default function AdminPanel({
       )}
 
       {/* REQUERIMIENTO 2: Listado de pedidos filtrado por estado + Detalle + Cambio de Estado */}
-      {tabActiva === 'listadoPedidos' && (
+      {tabActiva === 'pedidos' && (
         <div style={{ background: '#1f2937', padding: '1.5rem', borderRadius: '8px', color: '#fff' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.2rem', flexWrap: 'wrap', gap: '1rem' }}>
             <h2 style={{ fontSize: '1.4rem', fontWeight: 'bold', margin: 0, color: '#f59e0b' }}>
@@ -453,6 +424,7 @@ export default function AdminPanel({
                 <thead>
                   <tr style={{ background: '#111827', borderBottom: '2px solid #374151' }}>
                     <th style={{ padding: '0.8rem' }}>Nro</th>
+                    <th style={{ padding: '0.8rem' }}>Fecha</th>
                     <th style={{ padding: '0.8rem' }}>Alumno / Usuario</th>
                     <th style={{ padding: '0.8rem' }}>Estado</th>
                     <th style={{ padding: '0.8rem' }}>Cambiar Estado</th>
@@ -463,7 +435,7 @@ export default function AdminPanel({
                 <tbody>
                   {pedidosFiltrados.length === 0 ? (
                     <tr>
-                      <td colSpan="6" style={{ padding: '1rem', textAlign: 'center', color: '#9ca3af' }}>
+                      <td colSpan="7" style={{ padding: '1rem', textAlign: 'center', color: '#9ca3af' }}>
                         No se encontraron pedidos con el filtro seleccionado.
                       </td>
                     </tr>
@@ -483,6 +455,7 @@ export default function AdminPanel({
                         try {
                           await api.cambiarEstadoPedido(ped.id, nuevoEstado);
                           await cargarPedidos();
+                          onProductosCambiaron();
                           if (pedidoSeleccionadoDetalle && pedidoSeleccionadoDetalle.id === ped.id) {
                             setPedidoSeleccionadoDetalle((prev) => ({ ...prev, estado: nuevoEstado }));
                           }
@@ -494,6 +467,9 @@ export default function AdminPanel({
                       return (
                         <tr key={ped.id} style={{ borderBottom: '1px solid #374151' }}>
                           <td style={{ padding: '0.8rem', fontWeight: 'bold' }}>#{ped.id}</td>
+                          <td style={{ padding: '0.8rem', color: '#cbd5e1', fontSize: '0.9rem' }}>
+                            {formatFecha(ped.fecha)}
+                          </td>
                           <td style={{ padding: '0.8rem' }}>
                             {ped.usuario?.nombre || ped.usuario?.email || ped.alumno || 'Alumno registrado'}
                           </td>
@@ -526,7 +502,7 @@ export default function AdminPanel({
                             </select>
                           </td>
                           <td style={{ padding: '0.8rem', color: '#22c55e', fontWeight: 'bold' }}>
-                            ${Number(ped.total || 0).toFixed(0)}
+                            {formatPrecio(ped.total || 0)}
                           </td>
                           <td style={{ padding: '0.8rem' }}>
                             <button
@@ -556,9 +532,14 @@ export default function AdminPanel({
                 <h3 style={{ fontSize: '1.4rem', color: '#f59e0b', marginBottom: '0.5rem', fontWeight: 'bold' }}>
                   Detalle del Pedido #{pedidoSeleccionadoDetalle.id}
                 </h3>
-                
+
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.2rem', color: '#cbd5e1', fontSize: '0.95rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-                  <span>Alumno: <strong style={{ color: '#fff' }}>{pedidoSeleccionadoDetalle.usuario?.nombre || 'Alumno'}</strong></span>
+                  <div>
+                    <span>Alumno: <strong style={{ color: '#fff' }}>{pedidoSeleccionadoDetalle.usuario?.nombre || 'Alumno'}</strong></span>
+                    <span style={{ marginLeft: '1rem', fontSize: '0.85rem', color: '#94a3b8' }}>
+                      Fecha: {formatFecha(pedidoSeleccionadoDetalle.fecha)}
+                    </span>
+                  </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                     <span>Estado:</span>
                     <select
@@ -569,6 +550,7 @@ export default function AdminPanel({
                           await api.cambiarEstadoPedido(pedidoSeleccionadoDetalle.id, nuevo);
                           setPedidoSeleccionadoDetalle((prev) => ({ ...prev, estado: nuevo }));
                           cargarPedidos();
+                          onProductosCambiaron();
                         } catch (err) {
                           alert('Error: ' + err.message);
                         }
@@ -586,7 +568,7 @@ export default function AdminPanel({
                 <h4 style={{ fontSize: '1rem', fontWeight: 'bold', marginBottom: '0.6rem', color: '#38bdf8' }}>
                   Productos seleccionados:
                 </h4>
-                
+
                 <div style={{ background: '#0f172a', padding: '1rem', borderRadius: '8px', maxHeight: '240px', overflowY: 'auto', border: '1px solid #1e293b' }}>
                   {(() => {
                     const items = pedidoSeleccionadoDetalle.detalles || pedidoSeleccionadoDetalle.items || [];
@@ -615,11 +597,11 @@ export default function AdminPanel({
                           <div>
                             {esPromo && (
                               <span style={{ color: '#94a3b8', textDecoration: 'line-through', marginRight: '8px', fontSize: '0.85rem' }}>
-                                ${(precioBaseU * cant).toFixed(0)}
+                                {formatPrecio(precioBaseU * cant)}
                               </span>
                             )}
                             <span style={{ color: '#22c55e', fontWeight: 'bold' }}>
-                              ${subtotal.toFixed(0)}
+                              {formatPrecio(subtotal)}
                             </span>
                           </div>
                         </div>
@@ -630,7 +612,7 @@ export default function AdminPanel({
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '1.5rem', paddingTop: '0.8rem', borderTop: '1px solid #334155' }}>
                   <span style={{ fontSize: '1.25rem', fontWeight: 'bold', color: '#22c55e' }}>
-                    Total: ${Number(pedidoSeleccionadoDetalle.total || 0).toFixed(0)}
+                    Total: {formatPrecio(pedidoSeleccionadoDetalle.total || 0)}
                   </span>
                   <button
                     type="button"
@@ -695,7 +677,7 @@ export default function AdminPanel({
                               {nombreCat}
                             </span>
                             <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-                              <span className="precio-item">${Number(p.precio).toFixed(0)}</span>
+                              <span className="precio-item">{formatPrecio(p.precio)}</span>
                               <span style={{ fontSize: '0.85rem', color: Number(p.stock) > 0 ? '#16a34a' : '#dc2626', fontWeight: 600 }}>
                                 Stock: {p.stock !== undefined ? p.stock : 1}
                               </span>
@@ -768,7 +750,7 @@ export default function AdminPanel({
                   {/* BÚSQUEDA WEB REAL DE IMÁGENES */}
                   <div className="campo" style={{ background: '#111827', padding: '1rem', borderRadius: '8px', border: '1px solid #374151' }}>
                     <label style={{ color: '#38bdf8', fontWeight: 'bold', fontSize: '0.95rem' }}>Imagen del Producto</label>
-                    
+
                     <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.5rem', marginBottom: '0.6rem' }}>
                       <input
                         type="text"
