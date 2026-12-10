@@ -66,4 +66,23 @@ export const api = {
   // reportes (admin)
   getCierreCaja: (fecha) =>
     request(fecha ? `/api/reportes/cierreCaja?fecha=${encodeURIComponent(fecha)}` : '/api/reportes/cierreCaja'),
+
+  // pagos (Mercado Pago)
+  crearPreferenciaMP: (pedidoId) =>
+    request('/api/pagos/mercadopago/preferencia', {
+      method: 'POST',
+      body: JSON.stringify({ pedidoId }),
+    }),
+  confirmarPagoMP: (payload) =>
+    request('/api/pagos/mercadopago/confirmar', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+    cancelarPagoMP: (pedidoId) =>
+    request('/api/pagos/mercadopago/cancelar', {
+      method: 'POST',
+      body: JSON.stringify({ pedidoId }),
+    }),
+
 }

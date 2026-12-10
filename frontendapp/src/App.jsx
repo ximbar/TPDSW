@@ -21,6 +21,7 @@ import CartDrawer from "./components/CartDrawer.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
 import AdminPanel from "./components/AdminPanel.jsx";
 import MisPedidos from "./components/MisPedidos.jsx";
+import PagoResultado from "./components/PagoResultado.jsx";
 
 export default function App() {
   const navigate = useNavigate();
@@ -338,7 +339,9 @@ export default function App() {
     );
   };
 
-  const confirmarPedido = async (medioDePagoId) => {
+
+// redirige a Mercado Pago si el medio de pago elegido es MP, o confirma el pedido directamente si es otro medio de pago
+const confirmarPedido = async (medioDePagoId) => {
     const payload = {
       medioDePago: Number(medioDePagoId),
       items: cartItems.map((item) => ({
@@ -350,6 +353,25 @@ export default function App() {
 
     try {
       const pedido = await api.realizarPedido(payload);
+
+      // Revisamos si el medio de pago elegido es Mercado Pago
+      const medioElegido = mediosDePago.find((m) => Number(m.id) === Number(medioDePagoId));
+      const esMercadoPago = medioElegido?.nombre?.toLowerCase().includes("mercado");
+
+    if (esMercadoPago) {
+        try {
+          const preferencia = await api.crearPreferenciaMP(pedido.id);
+          setCartItems([]);
+          recargarProductos(true);
+          recargarCartas();
+          window.location.href = preferencia.init_point;
+          return;
+        } catch (mpErr) {
+          await api.cancelarPagoMP(pedido.id).catch(() => {});
+          throw mpErr;
+        }
+      }
+
       setPedidoConfirmado(pedido);
       setCartItems([]);
       recargarProductos(true);
@@ -610,6 +632,11 @@ export default function App() {
           {/* MIS PEDIDOS */}
           <Route path="/mis-pedidos" element={<MisPedidos />} />
 
+          {/* RESULTADO DE MERCADO PAGO */}
+          <Route path="/pago/exito" element={<PagoResultado tipo="exito" />} />
+          <Route path="/pago/error" element={<PagoResultado tipo="error" />} />
+          <Route path="/pago/pendiente" element={<PagoResultado tipo="pendiente" />} />
+
           {/* PANEL ADMIN (PROTEGIDO POR ROL) */}
           <Route
             path="/admin"
@@ -701,13 +728,14 @@ export default function App() {
               <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {misPedidos.map((ped) => {
                   const est = String(ped.estado || "PENDIENTE").toUpperCase();
-                  const badge = {
-                    LISTO_PARA_RETIRAR: { bg: "#854d0e", text: "#fef08a", label: "¡Listo para retirar!" },
-                    ENTREGADO: { bg: "#14532d", text: "#86efac", label: "Entregado" },
-                    CANCELADO: { bg: "#7f1d1d", text: "#fca5a5", label: "Cancelado" },
-                    PENDIENTE: { bg: "#1e3a8a", text: "#93c5fd", label: "Pendiente en cocina" },
-                  }[est] || { bg: "#1e3a8a", text: "#93c5fd", label: ped.estado };
-
+                    const badge = {
+                  LISTO_PARA_RETIRAR: { bg: "#854d0e", text: "#fef08a", label: "¡Listo para retirar!" },
+                  ENTREGADO: { bg: "#14532d", text: "#86efac", label: "Entregado" },
+                  CANCELADO: { bg: "#7f1d1d", text: "#fca5a5", label: "Cancelado" },
+                  EN_PREPARACION: { bg: "#1e3a8a", text: "#93c5fd", label: "👨‍🍳 En preparación" },
+                  PENDIENTE: { bg: "#78350f", text: "#fde68a", label: "⏳ Esperando pago / Pendiente" },
+                }[est] || { bg: "#1e3a8a", text: "#93c5fd", label: ped.estado };
+                
                   return (
                     <div key={ped.id} style={{ background: "#0f172a", border: "1px solid #334155", borderRadius: "8px", padding: "1rem" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.6rem" }}>

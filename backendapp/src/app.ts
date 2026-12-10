@@ -9,6 +9,7 @@ import { cartaRouter } from './carta/carta.routes.js'
 import { pedidoRouter } from './pedido/pedido.routes.js'
 import { reporteRouter } from './reporte/reporte.routes.js'
 import { authRouter } from './auth/auth.routes.js'
+import { pagoRouter } from './pago/pago.routes.js'
 
 export const app = express()
 
@@ -24,6 +25,7 @@ app.use('/api/productos', productoRouter)
 app.use('/api/cartas', cartaRouter)
 app.use('/api/pedidos', pedidoRouter)
 app.use('/api/reportes', reporteRouter)
+app.use('/api/pagos', pagoRouter)
 
 app.use((req, res) => {
   res.status(404).json({ message: 'recurso no encontrado' })
