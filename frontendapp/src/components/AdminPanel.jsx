@@ -62,9 +62,30 @@ export default function AdminPanel({
   const cargarPedidos = async () => {
     setCargandoPedidos(true);
     try {
-      const res = await api.getPedidos();
+      const [res, resMedios] = await Promise.all([
+        api.getPedidos(),
+        api.getMediosDePago().catch(() => []),
+      ]);
       const data = Array.isArray(res) ? res : (res?.data || []);
-      setPedidos(data);
+      const medios = Array.isArray(resMedios) ? resMedios : (resMedios?.data || []);
+
+      const pedidosConPago = data.map((ped) => {
+        const mpId =
+          ped.medioDePago?.id ??
+          ped.medioDePago ??
+          ped.medio_de_pago?.id ??
+          ped.medio_de_pago ??
+          ped.medioDePagoId;
+        const nombreMedio =
+          ped.medioDePago?.nombre ||
+          ped.medio_de_pago?.nombre ||
+          medios.find((m) => Number(m.id) === Number(mpId))?.nombre ||
+          '';
+        return { ...ped, _nombreMedioPago: nombreMedio };
+      });
+
+      const ordenados = [...pedidosConPago].sort((a, b) => Number(b.id) - Number(a.id));
+      setPedidos(ordenados);
     } catch (err) {
       console.error('Error al cargar pedidos:', err);
     } finally {
@@ -219,8 +240,16 @@ export default function AdminPanel({
   });
 
   const pedidosFiltrados = pedidos.filter((ped) => {
+    const est = String(ped.estado || 'PENDIENTE').toUpperCase();
+    const esMercadoPago = String(ped._nombreMedioPago || '').toLowerCase().includes('mercado');
+
+    // Ocultar en cocina los pedidos de Mercado Pago que todavía no se pagaron
+    if (esMercadoPago && est === 'PENDIENTE') {
+      return false;
+    }
+
     if (!filtroEstadoPedido) return true;
-    return String(ped.estado || '').toUpperCase() === String(filtroEstadoPedido).toUpperCase();
+    return est === String(filtroEstadoPedido).toUpperCase();
   });
 
   const estiloTab = (id) => ({
@@ -409,7 +438,8 @@ export default function AdminPanel({
               style={{ padding: '0.5rem', borderRadius: '4px', background: '#111827', color: '#fff', border: '1px solid #374151' }}
             >
               <option value="">Todos los estados</option>
-              <option value="PENDIENTE">Pendiente</option>
+              <option value="PENDIENTE">Pendiente (Efectivo)</option>
+              <option value="EN_PREPARACION">En preparación (Pagado)</option>
               <option value="LISTO_PARA_RETIRAR">Listo para retirar</option>
               <option value="ENTREGADO">Entregado</option>
               <option value="CANCELADO">Cancelado</option>
@@ -444,10 +474,11 @@ export default function AdminPanel({
                       const estActual = String(ped.estado || 'PENDIENTE').toUpperCase();
 
                       const estadoBadge = () => {
+                        if (estActual === 'EN_PREPARACION') return { bg: '#1e3a8a', text: '#93c5fd', label: '👨‍🍳 En preparación' };
                         if (estActual === 'LISTO_PARA_RETIRAR') return { bg: '#854d0e', text: '#fef08a', label: 'Listo para retirar' };
                         if (estActual === 'ENTREGADO') return { bg: '#14532d', text: '#86efac', label: 'Entregado' };
                         if (estActual === 'CANCELADO') return { bg: '#7f1d1d', text: '#fca5a5', label: 'Cancelado' };
-                        return { bg: '#1e3a8a', text: '#93c5fd', label: 'Pendiente' };
+                        return { bg: '#78350f', text: '#fde68a', label: 'Pendiente' };
                       };
                       const badge = estadoBadge();
 
@@ -496,6 +527,7 @@ export default function AdminPanel({
                               }}
                             >
                               <option value="PENDIENTE">Pendiente</option>
+                              <option value="EN_PREPARACION">En preparación</option>
                               <option value="LISTO_PARA_RETIRAR">Listo para retirar</option>
                               <option value="ENTREGADO">Entregado</option>
                               <option value="CANCELADO">Cancelado</option>
@@ -558,6 +590,7 @@ export default function AdminPanel({
                       style={{ background: '#0f172a', color: '#fff', border: '1px solid #475569', borderRadius: '4px', padding: '0.2rem 0.4rem', fontSize: '0.85rem' }}
                     >
                       <option value="PENDIENTE">Pendiente</option>
+                      <option value="EN_PREPARACION">En preparación</option>
                       <option value="LISTO_PARA_RETIRAR">Listo para retirar</option>
                       <option value="ENTREGADO">Entregado</option>
                       <option value="CANCELADO">Cancelado</option>
