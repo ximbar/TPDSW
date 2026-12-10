@@ -6,8 +6,7 @@ export default function Header({ usuario, cartCount, onOpenCart, onLogout }) {
 
   const esAdmin = usuario?.rol === 'ADMINISTRADOR'
   const enAdmin = location.pathname.startsWith('/admin')
-  const enMisPedidos = location.pathname === '/mis-pedidos'
-  const enMenu = !enAdmin && !enMisPedidos
+  const enMenu = !enAdmin && location.pathname !== '/mis-pedidos'
 
   return (
     <header className="header">
@@ -34,24 +33,6 @@ export default function Header({ usuario, cartCount, onOpenCart, onLogout }) {
         )}
 
         <span className="header-user">Hola, {usuario?.nombre}</span>
-
-        {!enAdmin && (
-          <button
-            onClick={() => navigate(enMisPedidos ? '/' : '/mis-pedidos')}
-            style={{
-              background: enMisPedidos ? '#eab308' : 'transparent',
-              color: enMisPedidos ? '#000' : '#eab308',
-              border: '1px solid #eab308',
-              padding: '0.4rem 0.8rem',
-              borderRadius: '20px',
-              cursor: 'pointer',
-              fontWeight: 'bold',
-              marginRight: '0.5rem',
-            }}
-          >
-            {enMisPedidos ? '← Volver al Menú' : '📦 Mis Pedidos'}
-          </button>
-        )}
 
         {enMenu && (
           <button className="cart-button" onClick={onOpenCart}>

@@ -1,5 +1,5 @@
 :root {
-  --board: black ;
+  --board: black;
   --board-dim: #27342a;
   --paper: #f2f1e9;
   --ink: #1b241c;
@@ -21,12 +21,19 @@ html,
 body,
 #root {
   height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 body {
   margin: 0;
-  background: var(--board);
-  color: var(--paper);
+  padding: 0;
+  min-height: 100vh;
+  background:
+    linear-gradient(rgba(10, 15, 25, 0.88), rgba(10, 15, 25, 0.94)),
+    url('/fondo-utn.jpg') no-repeat center top fixed;
+  background-size: cover;
+  color: #f3f4f6;
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
@@ -41,10 +48,12 @@ select {
   font-family: inherit;
 }
 
+#root,
 .app {
-  min-height: 100%;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
+  background: transparent !important;
 }
 
 /* ---------- Header ---------- */
@@ -53,7 +62,7 @@ select {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 1.5rem;
+  padding: 1.1rem 1.5rem;
   border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
@@ -183,7 +192,6 @@ select {
   color: var(--paper);
 }
 
-/* este es el boton de "ENTRAR" para tener referencia */
 .auth-switch {
   background: transparent;
   border: none;
@@ -583,7 +591,7 @@ select {
   flex-direction: column;
   align-items: center;
   gap: 1rem;
-  color: var(--mustard); /* Usa el amarillo/mostaza del menú */
+  color: var(--mustard);
 }
 
 .pantalla-vacia h2 {
@@ -596,33 +604,39 @@ select {
   opacity: 0.8;
 }
 
-/* ---------- Botones Gigantes de Categorías ---------- */
+/* ---------- Botones de Categorías (Compactos y en Filas) ---------- */
+
 .botones-grandes {
   display: flex;
-  gap: 2rem;
+  flex-wrap: wrap;
+  gap: 0.85rem;
   justify-content: center;
   align-items: center;
-  padding: 2rem;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0.25rem 1rem 1.25rem;
 }
 
 .btn-categoria-gigante {
   background: var(--board-dim);
-  border: 2px solid var(--mustard);
+  border: 1.5px solid var(--mustard);
   color: var(--mustard);
   font-family: var(--font-display);
-  font-size: 1.8rem;
-  border-radius: 20px;
-  padding: 3rem 2rem;
-  width: 100%;
-  max-width: 350px;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+  font-size: 1.08rem;
+  font-weight: 600;
+  border-radius: 14px;
+  padding: 0.8rem 1.45rem;
+  width: auto;
+  max-width: none;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 .btn-categoria-gigante:hover {
   background: var(--mustard);
   color: var(--ink);
-  transform: translateY(-5px);
+  transform: translateY(-3px);
 }
 
 .btn-volver {
@@ -642,10 +656,11 @@ select {
 }
 
 /* ---------- Imagen de la Tarjeta ---------- */
+
 .card-image {
   width: 100%;
   height: 180px;
-  object-fit: cover; /* Esto hace que la foto no se estire feo*/
+  object-fit: cover;
   border-radius: 8px;
   margin-bottom: 0.5rem;
 }
@@ -692,15 +707,15 @@ select {
   transform: translateY(-2px);
 }
 
-/* Grilla de 2 columnas: Lista a la izquierda (1fr = ocupa el resto), Formulario a la derecha (380px fijos) */
 .disposicion-admin {
   display: grid;
-  grid-template-columns: 1fr 380px; 
+  grid-template-columns: 1fr 380px;
   gap: 2rem;
   align-items: start;
 }
 
 /* --- Columna Izquierda (Lista) --- */
+
 .seccion-lista-admin {
   display: flex;
   flex-direction: column;
@@ -789,9 +804,10 @@ select {
 }
 
 /* --- Columna Derecha (Formulario) --- */
+
 .seccion-formulario-admin {
   position: sticky;
-  top: 6rem; /* Mantiene el formulario a la vista si scrolleás una lista muy larga */
+  top: 6rem;
 }
 
 .tarjeta-formulario-admin {
@@ -836,8 +852,8 @@ select {
   padding: 0.6rem 0.8rem;
   border-radius: 8px;
   font-size: 0.9rem;
-  width: 100%; 
-  box-sizing: border-box; 
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .campo input:focus,
@@ -904,31 +920,100 @@ select {
 }
 
 .boton-cancelar:hover {
-  background: rgba(255,255,255,0.05);
+  background: rgba(255, 255, 255, 0.05);
 }
 
-/* --- Adaptabilidad para pantallas chicas --- */
+/* ---------- Adaptabilidad para Tablets y Celulares ---------- */
+
 @media (max-width: 900px) {
   .disposicion-admin {
     grid-template-columns: 1fr;
   }
+
   .seccion-formulario-admin {
     position: static;
-    order: -1; /* Pone el formulario arriba de la lista en celulares */
+    order: -1;
   }
 }
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100vh;
-  background: 
-    linear-gradient(rgba(10, 15, 25, 0.88), rgba(10, 15, 25, 0.94)),
-    url('/fondo-utn.jpg') no-repeat center top fixed;
-  background-size: cover;
-  color: #f3f4f6;
+
+@media (max-width: 768px) {
+  .header {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.7rem;
+    padding: 0.85rem 1rem;
+  }
+
+  .header-right {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .main {
+    padding: 1rem;
+  }
+
+  .selector-categorias h2 {
+    font-size: 1.45rem !important;
+    margin-bottom: 1.2rem !important;
+  }
+
+  .botones-grandes {
+    gap: 0.6rem;
+    padding: 0.2rem 0.25rem 1rem;
+  }
+
+  .btn-categoria-gigante {
+    font-size: 0.92rem;
+    padding: 0.6rem 1.05rem;
+    border-radius: 10px;
+  }
+
+  .drawer {
+    width: 100%;
+  }
+
+  .contenedor-admin {
+    padding: 1rem;
+  }
+
+  .barra-superior-admin {
+    flex-wrap: wrap;
+    gap: 0.75rem;
+  }
+
+  .fila-campos {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .tarjeta-item-admin {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.9rem 1rem;
+  }
+
+  table {
+    display: block;
+    overflow-x: auto;
+    max-width: 100%;
+  }
 }
 
-#root, .app {
-  min-height: 100vh;
-  background: transparent !important;
+@media (max-width: 480px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  .cart-button {
+    padding: 0.5rem 0.9rem;
+    font-size: 0.88rem;
+  }
+
+  .logout-btn {
+    padding: 0.45rem 0.75rem;
+    font-size: 0.8rem;
+  }
 }

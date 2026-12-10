@@ -92,12 +92,13 @@ export default function App() {
     }
   };
 
-  const cargarMisPedidos = async () => {
+const cargarMisPedidos = async () => {
     setCargandoMisPedidos(true);
     try {
       const res = await api.getMisPedidos();
       const data = Array.isArray(res) ? res : (res?.data || []);
-      setMisPedidos(data);
+      const ordenados = [...data].sort((a, b) => Number(b.id) - Number(a.id));
+      setMisPedidos(ordenados);
     } catch (err) {
       console.error("Error al cargar mis pedidos:", err);
     } finally {
@@ -401,6 +402,10 @@ const confirmarPedido = async (medioDePagoId) => {
     0,
   );
 
+  const cartasVisiblesCliente = cartas.filter(
+  (c) => getEstadoVigencia(c.fecha_vigencia).tipo !== "vencido"
+);
+
   if (!haySesion) {
     return (
       <Routes>
@@ -425,25 +430,34 @@ const confirmarPedido = async (medioDePagoId) => {
         </p>
       )}
 
-      {/* BOTÓN RÁPIDO A MIS PEDIDOS */}
+{/* BOTÓN RÁPIDO A MIS PEDIDOS */}
       {enMenu && (
-        <div style={{ maxWidth: '1200px', margin: '0.8rem auto 0 auto', padding: '0 1rem', display: 'flex', justifyContent: 'flex-end' }}>
+        <div
+          style={{
+            width: "100%",
+            maxWidth: "1100px",
+            margin: "0.9rem auto 0 auto",
+            padding: "0 1rem",
+            display: "flex",
+            justifyContent: "center",
+          }}
+        >
           <button
             type="button"
             onClick={abrirMisPedidos}
             style={{
-              background: '#1e3a8a',
-              color: '#93c5fd',
-              border: '1px solid #3b82f6',
-              padding: '0.45rem 1rem',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontWeight: 'bold',
-              fontSize: '0.85rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.3)'
+              background: "#1e3a8a",
+              color: "#93c5fd",
+              border: "1px solid #3b82f6",
+              padding: "0.5rem 1.1rem",
+              borderRadius: "8px",
+              cursor: "pointer",
+              fontWeight: "bold",
+              fontSize: "0.88rem",
+              display: "flex",
+              alignItems: "center",
+              gap: "0.4rem",
+              boxShadow: "0 2px 6px rgba(0,0,0,0.35)",
             }}
           >
             📦 Mis Pedidos y Estados
@@ -482,13 +496,13 @@ const confirmarPedido = async (medioDePagoId) => {
                 </div>
 
                 {/* SECCIÓN CARTAS / PROMOS */}
-                {cartas.length > 0 && (
+                {cartasVisiblesCliente.length > 0 && (
                   <div style={{ marginTop: "3rem", width: "100%", maxWidth: "900px", margin: "3rem auto 0 auto" }}>
                     <h3 style={{ fontSize: "1.5rem", color: "#f59e0b", textAlign: "center", marginBottom: "1.2rem" }}>
                       ⭐ Menús del Día y Promociones Especiales
                     </h3>
                     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "1rem" }}>
-                      {cartas.map((c) => {
+                      {cartasVisiblesCliente.map((c) => {
                         const estado = getEstadoVigencia(c.fecha_vigencia);
                         const sinStockPromo =
                           !c.productos ||
