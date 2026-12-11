@@ -58,6 +58,7 @@ export default function AdminPanel({
   const [filtroEstadoPedido, setFiltroEstadoPedido] = useState('');
   const [pedidoSeleccionadoDetalle, setPedidoSeleccionadoDetalle] = useState(null);
   const [cargandoPedidos, setCargandoPedidos] = useState(false);
+  const [cargandoDetalle, setCargandoDetalle] = useState(false);
 
   const cargarPedidos = async () => {
     setCargandoPedidos(true);
@@ -90,6 +91,59 @@ export default function AdminPanel({
       console.error('Error al cargar pedidos:', err);
     } finally {
       setCargandoPedidos(false);
+    }
+  };
+
+  // Request real al backend al abrir el detalle de un producto
+  const handleVerDetalleProducto = async (producto) => {
+    setProductoSeleccionadoDetalle(producto);
+    setCargandoDetalle(true);
+    try {
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const token = getToken();
+      const res = await fetch(`${baseUrl}/api/productos/${producto.id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const detalle = json?.data ?? json;
+        if (detalle && typeof detalle === 'object') {
+          setProductoSeleccionadoDetalle((prev) => ({ ...prev, ...detalle }));
+        }
+      }
+    } catch (err) {
+      console.error('Error al obtener detalle del producto:', err);
+    } finally {
+      setCargandoDetalle(false);
+    }
+  };
+
+  // Request real al backend al abrir el detalle de un pedido
+  const handleVerDetallePedido = async (ped) => {
+    setPedidoSeleccionadoDetalle(ped);
+    setCargandoDetalle(true);
+    try {
+      const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const token = getToken();
+      const res = await fetch(`${baseUrl}/api/pedidos/${ped.id}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (res.ok) {
+        const json = await res.json();
+        const detalle = json?.data ?? json;
+        if (detalle && typeof detalle === 'object') {
+          setPedidoSeleccionadoDetalle((prev) => ({
+            ...prev,
+            ...detalle,
+            detalles: detalle.detalles || detalle.items || prev?.detalles || prev?.items || [],
+            usuario: detalle.usuario || prev?.usuario,
+          }));
+        }
+      }
+    } catch (err) {
+      console.error('Error al obtener detalle del pedido:', err);
+    } finally {
+      setCargandoDetalle(false);
     }
   };
 
@@ -353,7 +407,7 @@ export default function AdminPanel({
                     <td style={{ padding: '0.8rem' }}>
                       <button
                         type="button"
-                        onClick={() => setProductoSeleccionadoDetalle(p)}
+                        onClick={() => handleVerDetalleProducto(p)}
                         style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer' }}
                       >
                         Ver Detalle Completo
@@ -371,9 +425,14 @@ export default function AdminPanel({
               background: 'rgba(0,0,0,0.7)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000
             }}>
               <div style={{ background: '#1f2937', padding: '2rem', borderRadius: '8px', maxWidth: '500px', width: '90%', border: '1px solid #374151', color: '#fff' }}>
-                <h3 style={{ fontSize: '1.4rem', color: '#38bdf8', marginBottom: '1rem' }}>
+                <h3 style={{ fontSize: '1.4rem', color: '#38bdf8', marginBottom: '0.4rem' }}>
                   Detalle del Producto: {productoSeleccionadoDetalle.nombre}
                 </h3>
+                {cargandoDetalle && (
+                  <p style={{ fontSize: '0.8rem', color: '#93c5fd', margin: '0 0 0.8rem 0' }}>
+                    Actualizando datos desde el servidor...
+                  </p>
+                )}
                 {productoSeleccionadoDetalle.imagen && (
                   <img
                     src={productoSeleccionadoDetalle.imagen}
@@ -385,10 +444,24 @@ export default function AdminPanel({
                 <p style={{ color: '#d1d5db', background: '#111827', padding: '0.8rem', borderRadius: '6px', minHeight: '60px' }}>
                   {productoSeleccionadoDetalle.descripcion || 'Sin descripción detallada disponible.'}
                 </p>
-                <p style={{ marginTop: '0.8rem' }}><strong>Precio:</strong> {formatPrecio(productoSeleccionadoDetalle.precio)}</p>
+                <p style={{ marginTop: '0.8rem' }}>
+                  <strong>Categoría:</strong>{' '}
+                  {productoSeleccionadoDetalle.categoria?.nombre ||
+                    categorias.find(
+                      (c) =>
+                        Number(c.id) ===
+                        Number(
+                          productoSeleccionadoDetalle.categoria?.id ??
+                            productoSeleccionadoDetalle.categoria ??
+                            productoSeleccionadoDetalle.categoria_id
+                        )
+                    )?.nombre ||
+                    'Sin categoría'}
+                </p>
+                <p><strong>Precio:</strong> {formatPrecio(productoSeleccionadoDetalle.precio)}</p>
                 <p><strong>Stock disponible:</strong> {productoSeleccionadoDetalle.stock ?? 1}</p>
 
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem', gap: '0.8rem', flexWrap: 'wrap' }}>
                   <button
                     type="button"
                     onClick={() => {
@@ -539,7 +612,7 @@ export default function AdminPanel({
                           <td style={{ padding: '0.8rem' }}>
                             <button
                               type="button"
-                              onClick={() => setPedidoSeleccionadoDetalle(ped)}
+                              onClick={() => handleVerDetallePedido(ped)}
                               style={{ background: '#d97706', color: '#fff', border: 'none', padding: '0.4rem 0.8rem', borderRadius: '4px', cursor: 'pointer' }}
                             >
                               Ver Detalle
@@ -564,6 +637,11 @@ export default function AdminPanel({
                 <h3 style={{ fontSize: '1.4rem', color: '#f59e0b', marginBottom: '0.5rem', fontWeight: 'bold' }}>
                   Detalle del Pedido #{pedidoSeleccionadoDetalle.id}
                 </h3>
+                {cargandoDetalle && (
+                  <p style={{ fontSize: '0.8rem', color: '#93c5fd', margin: '0 0 0.6rem 0' }}>
+                    Consultando detalle actualizado en el servidor...
+                  </p>
+                )}
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.2rem', color: '#cbd5e1', fontSize: '0.95rem', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div>
